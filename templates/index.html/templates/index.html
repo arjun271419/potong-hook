@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POTONG-HOOK</title>
+<style>
+body{font-family:Arial;background:#111;color:#fff;text-align:center;padding:20px}
+.box{background:#222;padding:20px;border-radius:15px;max-width:500px;margin:auto}
+input,select{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none}
+button{background:#ffcc00;padding:15px;width:100%;border:none;border-radius:10px;font-weight:bold;font-size:18px}
+</style>
+</head>
+<body>
+<h1>🔥 POTONG-HOOK 🔥</h1>
+<div class="box">
+<form action="/upload" method="post" enctype="multipart/form-data">
+<label>Pilih Video</label>
+<input type="file" name="video" required>
+<label>Kategori</label>
+<select name="kategori">
+<option>Hook</option>
+<option>Konten</option>
+<option>Ending</option>
+</select>
+<label>Durasi Per Hook (detik)</label>
+<input type="number" name="durasi_hook" value="15">
+<label>Jumlah Hook</label>
+<input type="number" name="jumlah_hook" value="10">
+<button type="submit">POTONG SEKARANG ✂️</button>
+</form>
+</div>
+</body>
+</html>
