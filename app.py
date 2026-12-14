@@ -1,57 +1,48 @@
 from flask import Flask, request, jsonify, send_file, render_template
-import os, threading, uuid, re
+import os, threading, uuid, json
 from moviepy import VideoFileClip
 import whisper
+from openai import OpenAI
 
 app = Flask(__name__)
 os.makedirs("uploads", exist_ok=True)
 os.makedirs("hasil", exist_ok=True)
 JOBS = {}
-model = whisper.load_model("tiny")
+model = whisper.load_model("small")
+client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
-KATA_HOOK = ["kenapa","mengapa","jangan","rahasia","ternyata","bikin kaget","jangan sampai","salah","bahaya","coba bayangkan","tahukah","pasti","cuma sedikit","yang tidak","kebanyakan orang"]
-
-def skor_hook(teks):
-    t = teks.lower()
-    skor = 0
-    if "?" in t: skor += 5
-    for k in KATA_HOOK:
-        if k in t: skor += 3
-    if len(t.split()) > 8: skor += 1
-    if re.search(r"\d+", t): skor += 2
-    return skor
+def cari_hook_pake_gpt(segments, jumlah_hook):
+    teks = ""
+    for i, s in enumerate(segments):
+        teks += f"[{i}] {s['start']:.1f}s: {s['text']}\n"
+    prompt = f"""
+Kamu ahli konten viral TikTok / Reels ceramah.
+Dari transkrip ini, pilih {jumlah_hook} HOOK terbaik yang bikin orang PENASARAN dan GAK BISA SKIP.
+Hook bagus = penasaran, konflik, rahasia, kesalahan umum, cerita mengejutkan, pertanyaan tajam.
+Jangan pilih basa-basi atau penutup.
+Balas HANYA JSON: {{"hooks": [{{"index": 0, "alasan": "..."}}]}}
+Transkrip:
+{teks[:12000]}
+"""
+    res = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role":"user","content":prompt}], temperature=0.3)
+    data = json.loads(res.choices[0].message.content)
+    hasil = []
+    for h in data["hooks"]:
+        s = segments[h["index"]]
+        hasil.append({"start": s["start"], "text": s["text"], "alasan": h.get("alasan","")})
+    return hasil
 
 def kerjain(job_id, path, durasi_hook, jumlah_hook):
     try:
         clip = VideoFileClip(path)
-        # 1. Transkrip
-        JOBS[job_id]["status"] = "transkrip - lagi dengerin omongan..."
+        JOBS[job_id]["status"] = "transkrip - lagi dengerin..."
         hasil = model.transcribe(path, language="id", fp16=False)
         segs = hasil["segments"]
-        # 2. Kasih skor tiap kalimat
-        calon = []
-        for s in segs:
-            skor = skor_hook(s["text"])
-            calon.append({"start": s["start"], "text": s["text"], "skor": skor})
-        calon.sort(key=lambda x: x["skor"], reverse=True)
-        # 3. Ambil yang paling penasaran, jangan dempetan
-        dipilih = []
-        for c in calon:
-            if c["skor"] < 3: continue
-            if any(abs(c["start"] - d["start"]) < durasi_hook for d in dipilih):
-                continue
-            dipilih.append(c)
-            if len(dipilih) >= jumlah_hook: break
-        # Kalo kurang, ambil dari awal
-        if len(dipilih) < jumlah_hook:
-            for s in segs:
-                if len(dipilih) >= jumlah_hook: break
-                if any(abs(s["start"] - d["start"]) < durasi_hook for d in dipilih): continue
-                dipilih.append({"start": s["start"], "text": s["text"], "skor": 0})
+        JOBS[job_id]["status"] = "GPT lagi mikir - nyari hook paling penasaran..."
+        dipilih = cari_hook_pake_gpt(segs, jumlah_hook)
         dipilih.sort(key=lambda x: x["start"])
         JOBS[job_id]["total"] = len(dipilih)
-        JOBS[job_id]["daftar"] = [{"start": round(d["start"],1), "text": d["text"][:80]} for d in dipilih]
-        # 4. Potong di titik hook-nya
+        JOBS[job_id]["daftar"] = [{"start": round(d["start"],1), "text": d["text"][:100], "alasan": d.get("alasan","")} for d in dipilih]
         for i, d in enumerate(dipilih):
             start = max(0, d["start"] - 2)
             end = min(clip.duration, start + durasi_hook)
