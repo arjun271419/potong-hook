@@ -1,34 +1,64 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>POTONG-HOOK</title>
 <style>
-body{font-family:Arial;background:#111;color:#fff;text-align:center;padding:20px}
-.box{background:#222;padding:20px;border-radius:15px;max-width:500px;margin:auto}
-input,select{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none}
-button{background:#ffcc00;padding:15px;width:100%;border:none;border-radius:10px;font-weight:bold;font-size:18px}
+body{font-family:Arial;max-width:600px;margin:auto;padding:20px}
+input,select{width:100%;padding:10px;margin:5px 0}
+button{background:#ff5722;color:white;padding:14px;width:100%;border:none;font-size:16px;font-weight:bold}
+.box{border:1px solid #ddd;padding:10px;margin-top:8px;border-radius:8px}
+.ok{color:green;font-weight:bold}
 </style>
 </head>
 <body>
-<h1>🔥 POTONG-HOOK 🔥</h1>
-<div class="box">
-<form action="/upload" method="post" enctype="multipart/form-data">
+<h2>🎬 POTONG-HOOK</h2>
 <label>Pilih Video</label>
-<input type="file" name="video" required>
+<input type="file" id="video" accept="video/*">
 <label>Kategori</label>
-<select name="kategori">
-<option>Hook</option>
-<option>Konten</option>
-<option>Ending</option>
-</select>
+<select id="kategori"><option>Hook</option><option>Ceramah</option><option>Kajian</option></select>
 <label>Durasi Per Hook (detik)</label>
-<input type="number" name="durasi_hook" value="15">
+<input type="number" id="durasi_hook" value="30">
 <label>Jumlah Hook</label>
-<input type="number" name="jumlah_hook" value="10">
-<button type="submit">POTONG SEKARANG ✂️</button>
-</form>
-</div>
+<input type="number" id="jumlah_hook" value="3">
+<button onclick="mulai()">POTONG SEKARANG</button>
+
+<div id="loading" style="display:none;margin-top:15px">⏳ Lagi proses, Bos...</div>
+<div id="list"></div>
+
+<script>
+async function mulai(){
+  let fd = new FormData();
+  fd.append("video", document.getElementById("video").files[0]);
+  fd.append("kategori", document.getElementById("kategori").value);
+  fd.append("durasi_hook", document.getElementById("durasi_hook").value);
+  fd.append("jumlah_hook", document.getElementById("jumlah_hook").value);
+  document.getElementById("loading").style.display="block";
+  document.getElementById("list").innerHTML="";
+  let res = await fetch("/upload", {method:"POST", body:fd});
+  let data = await res.json();
+  let job = data.job_id;
+  let timer = setInterval(async ()=>{
+    let s = await (await fetch("/status/"+job)).json();
+    let html = "";
+    for(let i=1;i<=s.total;i++){
+      if(s.selesai.includes(i)){
+        html += `<div class="box"><span class="ok">✅ Hook ${i} selesai</span> - <a href="/download/${job}/${i}">Download</a></div>`;
+      } else {
+        html += `<div class="box">⏳ Hook ${i} - lagi dipotong / ngantri...</div>`;
+      }
+    }
+    document.getElementById("list").innerHTML = html;
+    if(s.status==="selesai"){
+      clearInterval(timer);
+      document.getElementById("loading").innerHTML="✅ Semua udah beres, Bos!";
+    }
+    if(s.status==="gagal"){
+      clearInterval(timer);
+      document.getElementById("loading").innerHTML="❌ Gagal, Bos: "+(s.error||"");
+    }
+  }, 1000);
+}
+</script>
 </body>
 </html>
