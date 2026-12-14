@@ -8,7 +8,7 @@ app = Flask(__name__)
 os.makedirs("uploads", exist_ok=True)
 os.makedirs("hasil", exist_ok=True)
 JOBS = {}
-model = whisper.load_model("small")
+model = whisper.load_model("tiny")
 client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
 def cari_hook_pake_gpt(segments, jumlah_hook):
