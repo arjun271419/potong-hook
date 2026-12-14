@@ -2,3 +2,4 @@ Flask
 moviepy
 gunicorn
 openai-whisper
+openai
